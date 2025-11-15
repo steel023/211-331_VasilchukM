@@ -11,9 +11,6 @@
 #include <cctype>
 #include <limits>
 
-// ----------------------------
-// Параметры AES-256-CBC
-// ----------------------------
 
 const BYTE AES_KEY[32] = {
     0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,
@@ -27,21 +24,15 @@ const BYTE AES_IV[16] = {
     0x22,0x33,0x44,0x55,0x66,0x77,0x88,0x99
 };
 
-// ----------------------------
-// Структура одной записи
-// ----------------------------
 struct Record
 {
-    std::string storedHash;   // Хеш из файла (SHA-256 в base64)
-    std::string bookTitle;    // Название книги
-    std::string dateTime;     // Дата и время ISO 8601
-    std::string ticketNumber; // Номер билета (8 цифр)
-    bool valid = true;        // Флаг целостности
+    std::string storedHash;   
+    std::string bookTitle;    
+    std::string dateTime;     
+    std::string ticketNumber;
+    bool valid = true;        
 };
 
-// ----------------------------
-// Base64 через CryptBinaryToStringA
-// ----------------------------
 std::string base64Encode(const BYTE* data, DWORD len)
 {
     DWORD outLen = 0;
@@ -71,9 +62,6 @@ std::string base64Encode(const BYTE* data, DWORD len)
     return std::string(buffer.data());
 }
 
-// ----------------------------
-// SHA-256 (CryptoAPI) + base64
-// ----------------------------
 std::string sha256Base64(const std::string& input)
 {
     HCRYPTPROV hProv = 0;
@@ -149,18 +137,12 @@ std::string sha256Base64(const std::string& input)
     return base64Encode(hash.data(), hashLen);
 }
 
-// ----------------------------
-// Хеш записи: title + date + ticket + prevHash
-// ----------------------------
 std::string computeRecordHash(const Record& rec, const std::string& prevHash)
 {
     std::string toHash = rec.bookTitle + rec.dateTime + rec.ticketNumber + prevHash;
     return sha256Base64(toHash);
 }
 
-// ----------------------------
-// Чтение записей из текстового потока (4 строки на запись)
-// ----------------------------
 bool loadRecordsFromStream(std::istream& in, std::vector<Record>& outRecords)
 {
     outRecords.clear();
@@ -190,7 +172,6 @@ bool loadRecordsFromStream(std::istream& in, std::vector<Record>& outRecords)
         trimCR(rec.dateTime);
         trimCR(rec.ticketNumber);
 
-        // На случай BOM на первой строке (если файл когда-то был с BOM)
         if (firstLine &&
             rec.storedHash.size() >= 3 &&
             (unsigned char)rec.storedHash[0] == 0xEF &&
@@ -208,9 +189,6 @@ bool loadRecordsFromStream(std::istream& in, std::vector<Record>& outRecords)
     return true;
 }
 
-// ----------------------------
-// Проверка цепочки целостности
-// ----------------------------
 void verifyRecords(std::vector<Record>& records)
 {
     const std::string GENESIS = "GENESIS";
@@ -234,9 +212,6 @@ void verifyRecords(std::vector<Record>& records)
     }
 }
 
-// ----------------------------
-// Вывод записей
-// ----------------------------
 void printRecords(const std::vector<Record>& records)
 {
     std::cout << "=========================================\n";
@@ -262,9 +237,6 @@ void printRecords(const std::vector<Record>& records)
     }
 }
 
-// ----------------------------
-// HEX -> bytes
-// ----------------------------
 bool hexStringToBytes(const std::string& hex, std::vector<BYTE>& out)
 {
     out.clear();
@@ -306,9 +278,6 @@ bool hexStringToBytes(const std::string& hex, std::vector<BYTE>& out)
     return true;
 }
 
-// ----------------------------
-// AES-256-CBC decrypt (CryptoAPI) для буфера
-// ----------------------------
 bool aes256CbcDecrypt(const std::vector<BYTE>& cipher, std::vector<BYTE>& plain)
 {
     plain.clear();
@@ -390,9 +359,6 @@ bool aes256CbcDecrypt(const std::vector<BYTE>& cipher, std::vector<BYTE>& plain)
     return true;
 }
 
-// ----------------------------
-// AES-256-CBC encrypt (CryptoAPI) для буфера
-// ----------------------------
 bool aes256CbcEncrypt(const std::vector<BYTE>& plain, std::vector<BYTE>& cipher)
 {
     cipher.clear();
@@ -479,9 +445,6 @@ bool aes256CbcEncrypt(const std::vector<BYTE>& plain, std::vector<BYTE>& cipher)
     return true;
 }
 
-// ----------------------------
-// Загрузка записей напрямую из .enc (без plain на диске)
-// ----------------------------
 bool loadRecordsFromEncFile(const std::string& encFilename, std::vector<Record>& outRecords)
 {
     std::ifstream in(encFilename, std::ios::binary);
@@ -518,9 +481,6 @@ bool loadRecordsFromEncFile(const std::string& encFilename, std::vector<Record>&
     return loadRecordsFromStream(iss, outRecords);
 }
 
-// ----------------------------
-// Сериализация записей и сохранение сразу в .enc
-// ----------------------------
 bool saveRecordsToEncFile(const std::string& encFilename, const std::vector<Record>& records)
 {
     // 1. сериализуем в текст (plain)
@@ -539,7 +499,6 @@ bool saveRecordsToEncFile(const std::string& encFilename, const std::vector<Reco
     std::string plainStr = oss.str();
     std::vector<BYTE> plainBytes(plainStr.begin(), plainStr.end());
 
-    // 2. шифруем AES-256-CBC
     std::vector<BYTE> cipherBytes;
     if (!aes256CbcEncrypt(plainBytes, cipherBytes))
     {
@@ -547,7 +506,6 @@ bool saveRecordsToEncFile(const std::string& encFilename, const std::vector<Reco
         return false;
     }
 
-    // 3. пишем HEX в .enc
     std::ofstream out(encFilename, std::ios::binary);
     if (!out.is_open())
     {
@@ -565,9 +523,6 @@ bool saveRecordsToEncFile(const std::string& encFilename, const std::vector<Reco
     return true;
 }
 
-// ----------------------------
-// Текущая дата/время в ISO 8601 (локальное)
-// ----------------------------
 std::string getCurrentDateTimeIso()
 {
     SYSTEMTIME st;
@@ -588,9 +543,6 @@ std::string getCurrentDateTimeIso()
     return std::string(buf);
 }
 
-// ----------------------------
-// Диалог добавления записи
-// ----------------------------
 void addRecordDialog(std::vector<Record>& records)
 {
     std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
@@ -623,30 +575,24 @@ void addRecordDialog(std::vector<Record>& records)
     std::cout << "Запись добавлена. Дата/время и хеш сгенерированы автоматически.\n";
 }
 
-// ----------------------------
-// Проверка PIN-кода при старте
-// ----------------------------
 bool checkPin()
 {
-    // Хеш от PIN "1234", посчитанный как SHA-256 + Base64
     const std::string STORED_PIN_HASH = "A6xnQhbz4Vx2HuGl4lXwZ5U2I8iziLRFnhP5eNfIRvQ=";
 
     std::string pin;
     std::cout << "Введите PIN-код для доступа к приложению: ";
     std::cin >> pin;
 
-    // Хешируем введённый PIN тем же способом
     std::string enteredHash = sha256Base64(pin);
 
     if (enteredHash != STORED_PIN_HASH)
     {
         std::cout << "Неверный PIN-код. Доступ запрещён.\n";
 
-        // Чистим буфер ввода (убираем \n после >> pin)
         std::cin.ignore((std::numeric_limits<std::streamsize>::max)(), '\n');
 
         std::cout << "Нажмите Enter для выхода...";
-        std::cin.get();  // ждём нажатия Enter
+        std::cin.get();  
 
         return false;
     }
@@ -656,16 +602,12 @@ bool checkPin()
 }
 
 
-// ----------------------------
-// main()
-// ----------------------------
 int main()
 {
     setlocale(LC_ALL, "Russian");
     
     if (!checkPin())
     {
-        // Если PIN неверный – сразу выходим из приложения
         return 0;
     }
 
